@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>浮水印工作室 · Watermark Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0d0e;
+    --bg-elev: #141416;
+    --panel: #18181b;
+    --panel-hover: #1f1f23;
+    --border: #2a2a2e;
+    --border-strong: #3a3a3f;
+    --text: #ebe8e2;
+    --text-dim: #a8a49c;
+    --text-muted: #6e6a62;
+    --accent: #c9a26b;
+    --accent-glow: rgba(201, 162, 107, 0.15);
+    --danger: #d97757;
+    --success: #7ca96b;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201,162,107,0.06), transparent 70%),
+      var(--bg);
+  }
+
+  .app {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* ─── Header ─── */
+  .header {
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(13,13,14,0.6);
+    backdrop-filter: blur(12px);
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .brand-mark {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), #8a6d3f);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #1a1208;
+    font-size: 16px;
+    align-self: center;
+  }
+
+  .brand h1 {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .brand .sub {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .header-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ─── Main Layout ─── */
+  .main {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    background: var(--bg-elev);
+  }
+
+  .sidebar::-webkit-scrollbar { width: 8px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .sidebar::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+  .stage {
+    padding: 22px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stage:last-child { border-bottom: none; }
+
+  .stage-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .stage-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .stage.active .stage-num {
+    background: var(--accent);
+    color: #1a1208;
+    border-color: var(--accent);
+  }
+
+  .stage-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .stage-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ─── Drop Zones ─── */
+  .drop-zone {
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 22px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    background: var(--panel);
+    position: relative;
+  }
+
+  .drop-zone:hover {
+    border-color: var(--accent);
+    background: var(--panel-hover);
+  }
+
+  .drop-zone.dragging {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  .drop-zone svg {
+    width: 22px; height: 22px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .drop-zone:hover svg { color: var(--accent); }
+
+  .drop-zone .label {
+    font-size: 13px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .drop-zone .sub-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .drop-zone input[type="file"] { display: none; }
+
+  .drop-zone.has-file {
+    padding: 14px;
+    text-align: left;
+    border-style: solid;
+    border-color: var(--border);
+  }
+
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .file-thumb {
+    width: 42px; height: 42px;
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+
+  .file-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .file-meta .name {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-meta .dim {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    margin-top: 2px;
+  }
+
+  .file-actions button {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    transition: all 0.15s;
+  }
+
+  .file-actions button:hover {
+    color: var(--danger);
+    background: var(--panel-hover);
+  }
+
+  /* ─── Sliders ─── */
+  .slider-row {
+    margin-bottom: 16px;
+  }
+
+  .slider-row:last-child { margin-bottom: 0; }
+
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .slider-label .name {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .slider-label .value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--panel);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    min-width: 48px;
+    text-align: center;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--panel);
+    border-radius: 2px;
+    outline: none;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: grab;
+    box-shadow: 0 0 0 3px rgba(201,162,107,0.15);
+    transition: transform 0.1s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: grab;
+    border: none;
+    box-shadow: 0 0 0 3px rgba(201,162,107,0.15);
+  }
+
+  input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* ─── Presets ─── */
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .preset-btn {
+    aspect-ratio: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+
+  .preset-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--panel-hover);
+  }
+
+  .preset-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .preset-btn .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    position: absolute;
+  }
+
+  /* ─── Buttons ─── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #1a1208;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: #d4af7a;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(201,162,107,0.25);
+  }
+
+  .btn-secondary {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--panel-hover);
+    border-color: var(--accent);
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  /* ─── Preview Area ─── */
+  .preview-area {
+    display: grid;
+    grid-template-rows: 1fr auto auto;
+    overflow: hidden;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    overflow: hidden;
+    background:
+      linear-gradient(45deg, #141416 25%, transparent 25%),
+      linear-gradient(-45deg, #141416 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #141416 75%),
+      linear-gradient(-45deg, transparent 75%, #141416 75%);
+    background-size: 24px 24px;
+    background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+    background-color: #0f0f10;
+  }
+
+  .canvas-frame {
+    position: relative;
+    max-width: 100%;
+    max-height: 100%;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5), 0 0 0 1px var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    line-height: 0;
+  }
+
+  #preview {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 320px);
+    width: auto;
+    height: auto;
+    cursor: grab;
+  }
+
+  #preview.dragging { cursor: grabbing; }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .empty-state .icon {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 64px;
+    color: var(--border-strong);
+    margin-bottom: 16px;
+    line-height: 1;
+  }
+
+  .empty-state h3 {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 22px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* ─── Thumbnails ─── */
+  .thumb-bar {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    background: var(--bg-elev);
+    overflow-x: auto;
+    display: flex;
+    gap: 8px;
+    min-height: 76px;
+    align-items: center;
+  }
+
+  .thumb-bar::-webkit-scrollbar { height: 6px; }
+  .thumb-bar::-webkit-scrollbar-track { background: transparent; }
+  .thumb-bar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .thumb-empty {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 0 8px;
+  }
+
+  .thumb {
+    position: relative;
+    width: 52px; height: 52px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .thumb img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .thumb:hover { border-color: var(--border-strong); }
+
+  .thumb.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+
+  .thumb .remove {
+    position: absolute;
+    top: 2px; right: 2px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.7);
+    color: white;
+    border: none;
+    font-size: 10px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .thumb:hover .remove { display: flex; }
+  .thumb .remove:hover { background: var(--danger); }
+
+  /* ─── Action Bar ─── */
+  .action-bar {
+    border-top: 1px solid var(--border);
+    padding: 14px 20px;
+    background: var(--bg-elev);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .action-bar .info {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    margin-right: auto;
+  }
+
+  .action-bar .info b {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    z-index: 100;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .toast.success { border-color: var(--success); }
+  .toast.error { border-color: var(--danger); }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .sidebar { max-height: 50vh; border-right: none; border-bottom: 1px solid var(--border); }
+    #preview { max-height: calc(50vh - 200px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="header">
+    <div class="brand">
+      <span class="brand-mark">W</span>
+      <h1>浮水印工作室</h1>
+      <span class="sub">Watermark Studio</span>
+    </div>
+    <div class="header-meta" id="statusMeta">READY</div>
+  </header>
+
+  <div class="main">
+
+    <!-- ═══ SIDEBAR ═══ -->
+    <aside class="sidebar">
+
+      <!-- Stage 1: 上傳照片 -->
+      <section class="stage" id="stage1">
+        <div class="stage-head">
+          <span class="stage-num">1</span>
+          <span class="stage-title">上傳照片</span>
+          <span class="stage-hint" id="photoCount">0 張</span>
+        </div>
+        <label class="drop-zone" id="photoDrop">
+          <input type="file" id="photoInput" accept="image/*" multiple>
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 7.5m0 0L7.5 12M12 7.5v9"/>
+          </svg>
+          <div class="label">點擊或拖曳照片至此</div>
+          <div class="sub-label">支援批量上傳 · JPG / PNG / WebP</div>
+        </label>
+      </section>
+
+      <!-- Stage 2: 上傳浮水印 -->
+      <section class="stage" id="stage2">
+        <div class="stage-head">
+          <span class="stage-num">2</span>
+          <span class="stage-title">上傳浮水印</span>
+          <span class="stage-hint" id="watermarkStatus">尚未上傳</span>
+        </div>
+        <label class="drop-zone" id="watermarkDrop">
+          <input type="file" id="watermarkInput" accept="image/*">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+          </svg>
+          <div class="label">點擊或拖曳浮水印圖檔</div>
+          <div class="sub-label">建議使用 PNG 透明背景</div>
+        </label>
+      </section>
+
+      <!-- Stage 3: 調整 -->
+      <section class="stage" id="stage3">
+        <div class="stage-head">
+          <span class="stage-num">3</span>
+          <span class="stage-title">調整位置與大小</span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span class="name">X 軸位置</span>
+            <span class="value" id="xValue">85%</span>
+          </div>
+          <input type="range" id="xSlider" min="0" max="100" value="85" disabled>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span class="name">Y 軸位置</span>
+            <span class="value" id="yValue">85%</span>
+          </div>
+          <input type="range" id="ySlider" min="0" max="100" value="85" disabled>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span class="name">浮水印大小</span>
+            <span class="value" id="sizeValue">18%</span>
+          </div>
+          <input type="range" id="sizeSlider" min="2" max="80" value="18" disabled>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span class="name">不透明度</span>
+            <span class="value" id="opacityValue">80%</span>
+          </div>
+          <input type="range" id="opacitySlider" min="10" max="100" value="80" disabled>
+        </div>
+      </section>
+
+      <!-- Stage 4: Presets -->
+      <section class="stage">
+        <div class="stage-head">
+          <span class="stage-num">·</span>
+          <span class="stage-title">快速定位</span>
+        </div>
+        <div class="presets">
+          <button class="preset-btn" data-x="2" data-y="2" disabled title="左上"><span class="dot" style="top:6px;left:6px;"></span></button>
+          <button class="preset-btn" data-x="50" data-y="2" disabled title="上方"><span class="dot" style="top:6px;left:calc(50% - 3px);"></span></button>
+          <button class="preset-btn" data-x="98" data-y="2" disabled title="右上"><span class="dot" style="top:6px;right:6px;"></span></button>
+          <button class="preset-btn" data-x="2" data-y="50" disabled title="左方"><span class="dot" style="top:calc(50% - 3px);left:6px;"></span></button>
+          <button class="preset-btn" data-x="50" data-y="50" disabled title="置中"><span class="dot" style="top:calc(50% - 3px);left:calc(50% - 3px);"></span></button>
+          <button class="preset-btn" data-x="98" data-y="50" disabled title="右方"><span class="dot" style="top:calc(50% - 3px);right:6px;"></span></button>
+          <button class="preset-btn" data-x="2" data-y="98" disabled title="左下"><span class="dot" style="bottom:6px;left:6px;"></span></button>
+          <button class="preset-btn" data-x="50" data-y="98" disabled title="下方"><span class="dot" style="bottom:6px;left:calc(50% - 3px);"></span></button>
+          <button class="preset-btn" data-x="98" data-y="98" disabled title="右下"><span class="dot" style="bottom:6px;right:6px;"></span></button>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ═══ PREVIEW AREA ═══ -->
+    <main class="preview-area">
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="empty-state" id="emptyState">
+          <div class="icon">W</div>
+          <h3>還沒有照片</h3>
+          <p>請從左側上傳照片開始</p>
+        </div>
+        <div class="canvas-frame" id="canvasFrame" style="display:none;">
+          <canvas id="preview"></canvas>
+        </div>
+      </div>
+
+      <div class="thumb-bar" id="thumbBar">
+        <div class="thumb-empty">上傳照片後會顯示於此</div>
+      </div>
+
+      <div class="action-bar">
+        <div class="info" id="infoText">尚未上傳照片</div>
+        <button class="btn btn-secondary" id="downloadCurrent" disabled>
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          下載目前
+        </button>
+        <button class="btn btn-primary" id="downloadAll" disabled>
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+          全部下載 (ZIP)
+        </button>
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ═══ State ═══
+  const state = {
+    photos: [],        // { id, name, image, width, height, url }
+    watermark: null,   // { name, image, width, height, url }
+    currentIndex: 0,
+    settings: {
+      x: 85,        // percent (0-100)
+      y: 85,        // percent
+      size: 18,     // percent of photo width
+      opacity: 80,  // percent
+    },
+  };
+
+  // ═══ DOM refs ═══
+  const $ = (id) => document.getElementById(id);
+  const refs = {
+    photoInput: $('photoInput'),
+    photoDrop: $('photoDrop'),
+    photoCount: $('photoCount'),
+    watermarkInput: $('watermarkInput'),
+    watermarkDrop: $('watermarkDrop'),
+    watermarkStatus: $('watermarkStatus'),
+    xSlider: $('xSlider'), xValue: $('xValue'),
+    ySlider: $('ySlider'), yValue: $('yValue'),
+    sizeSlider: $('sizeSlider'), sizeValue: $('sizeValue'),
+    opacitySlider: $('opacitySlider'), opacityValue: $('opacityValue'),
+    canvas: $('preview'),
+    canvasFrame: $('canvasFrame'),
+    emptyState: $('emptyState'),
+    thumbBar: $('thumbBar'),
+    infoText: $('infoText'),
+    downloadCurrent: $('downloadCurrent'),
+    downloadAll: $('downloadAll'),
+    statusMeta: $('statusMeta'),
+    stage1: $('stage1'),
+    stage2: $('stage2'),
+    stage3: $('stage3'),
+    toast: $('toast'),
+  };
+
+  const ctx = refs.canvas.getContext('2d');
+
+  // ═══ Utilities ═══
+  function showToast(msg, type = '') {
+    refs.toast.textContent = msg;
+    refs.toast.className = 'toast show ' + type;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => {
+      refs.toast.className = 'toast';
+    }, 2400);
+  }
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => resolve({ img, url });
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('圖片載入失敗')); };
+      img.src = url;
+    });
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/(1024*1024)).toFixed(1) + ' MB';
+  }
+
+  // ═══ Drag-Drop helpers ═══
+  function setupDropZone(zone, onFiles) {
+    ['dragenter', 'dragover'].forEach(ev => {
+      zone.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation();
+        zone.classList.add('dragging');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      zone.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation();
+        zone.classList.remove('dragging');
+      });
+    });
+    zone.addEventListener('drop', e => {
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      if (files.length) onFiles(files);
+    });
+  }
+
+  // ═══ Photo handling ═══
+  async function addPhotos(files) {
+    refs.statusMeta.textContent = 'LOADING...';
+    let added = 0;
+    for (const file of files) {
+      try {
+        const { img, url } = await loadImage(file);
+        state.photos.push({
+          id: crypto.randomUUID(),
+          name: file.name,
+          file,
+          image: img,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          url,
+        });
+        added++;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    if (added > 0) {
+      showToast(`已新增 ${added} 張照片`, 'success');
+      refreshUI();
+      // If first photos added, render preview
+      if (state.photos.length === added) {
+        state.currentIndex = 0;
+        renderPreview();
+      }
+    }
+    refs.statusMeta.textContent = 'READY';
+  }
+
+  function removePhoto(id) {
+    const idx = state.photos.findIndex(p => p.id === id);
+    if (idx < 0) return;
+    URL.revokeObjectURL(state.photos[idx].url);
+    state.photos.splice(idx, 1);
+    if (state.currentIndex >= state.photos.length) {
+      state.currentIndex = Math.max(0, state.photos.length - 1);
+    }
+    refreshUI();
+    renderPreview();
+  }
+
+  // ═══ Watermark handling ═══
+  // 自動裁切浮水印外圍的透明像素，只保留實際 LOGO 部分
+  function trimTransparentEdges(img, alphaThreshold = 5) {
+    const W = img.naturalWidth;
+    const H = img.naturalHeight;
+    const src = document.createElement('canvas');
+    src.width = W; src.height = H;
+    const sctx = src.getContext('2d');
+    sctx.drawImage(img, 0, 0);
+
+    let data;
+    try {
+      data = sctx.getImageData(0, 0, W, H).data;
+    } catch (e) {
+      // 跨來源圖片可能無法讀取像素，退而保留原圖
+      return { canvas: src, width: W, height: H, trimmed: false };
+    }
+
+    let minX = W, minY = H, maxX = -1, maxY = -1;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const a = data[(y * W + x) * 4 + 3];
+        if (a > alphaThreshold) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    // 完全透明或全部不透明 → 直接回傳原圖
+    if (maxX < 0) return { canvas: src, width: W, height: H, trimmed: false };
+    if (minX === 0 && minY === 0 && maxX === W - 1 && maxY === H - 1) {
+      return { canvas: src, width: W, height: H, trimmed: false };
+    }
+
+    const w = maxX - minX + 1;
+    const h = maxY - minY + 1;
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(src, minX, minY, w, h, 0, 0, w, h);
+    return { canvas: out, width: w, height: h, trimmed: true, origW: W, origH: H };
+  }
+
+  async function setWatermark(file) {
+    try {
+      const { img, url } = await loadImage(file);
+      if (state.watermark) URL.revokeObjectURL(state.watermark.url);
+
+      // 自動裁切外圍透明像素
+      const trimmed = trimTransparentEdges(img);
+
+      state.watermark = {
+        name: file.name,
+        file,
+        image: trimmed.canvas,   // canvas 也能餵給 drawImage
+        width: trimmed.width,
+        height: trimmed.height,
+        url,
+        trimmed: trimmed.trimmed,
+        origW: trimmed.origW || trimmed.width,
+        origH: trimmed.origH || trimmed.height,
+      };
+
+      if (trimmed.trimmed) {
+        showToast(`浮水印已上傳，已自動裁切透明邊界 ${trimmed.origW}×${trimmed.origH} → ${trimmed.width}×${trimmed.height}`, 'success');
+      } else {
+        showToast('浮水印已上傳', 'success');
+      }
+      refreshUI();
+      renderPreview();
+    } catch (err) {
+      showToast('浮水印載入失敗', 'error');
+    }
+  }
+
+  function removeWatermark() {
+    if (state.watermark) URL.revokeObjectURL(state.watermark.url);
+    state.watermark = null;
+    refreshUI();
+    renderPreview();
+  }
+
+  // ═══ Rendering ═══
+  function computeWatermarkRect(photoW, photoH) {
+    if (!state.watermark) return null;
+    const targetW = (state.settings.size / 100) * photoW;
+    const ratio = state.watermark.height / state.watermark.width;
+    const w = targetW;
+    const h = targetW * ratio;
+    // x/y position: 0% = top-left aligned at top-left, 100% = bottom-right aligned at bottom-right
+    const maxX = photoW - w;
+    const maxY = photoH - h;
+    const x = (state.settings.x / 100) * maxX;
+    const y = (state.settings.y / 100) * maxY;
+    return { x, y, w, h };
+  }
+
+  function renderPhotoToCanvas(canvas, photo, includeWatermark = true) {
+    canvas.width = photo.width;
+    canvas.height = photo.height;
+    const c = canvas.getContext('2d');
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(photo.image, 0, 0);
+    if (includeWatermark && state.watermark) {
+      const r = computeWatermarkRect(photo.width, photo.height);
+      if (r) {
+        c.globalAlpha = state.settings.opacity / 100;
+        c.drawImage(state.watermark.image, r.x, r.y, r.w, r.h);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  function renderPreview() {
+    if (state.photos.length === 0) {
+      refs.canvasFrame.style.display = 'none';
+      refs.emptyState.style.display = 'block';
+      return;
+    }
+    refs.canvasFrame.style.display = 'block';
+    refs.emptyState.style.display = 'none';
+    const photo = state.photos[state.currentIndex];
+    renderPhotoToCanvas(refs.canvas, photo, true);
+  }
+
+  // ═══ UI refresh ═══
+  function refreshUI() {
+    // Stage states
+    refs.stage1.classList.toggle('active', state.photos.length > 0);
+    refs.stage2.classList.toggle('active', !!state.watermark);
+    refs.stage3.classList.toggle('active', state.photos.length > 0 && !!state.watermark);
+
+    // Photo count
+    refs.photoCount.textContent = state.photos.length + ' 張';
+
+    // Photo drop zone
+    if (state.photos.length === 0) {
+      refs.photoDrop.classList.remove('has-file');
+      refs.photoDrop.innerHTML = `
+        <input type="file" id="photoInput" accept="image/*" multiple>
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 7.5m0 0L7.5 12M12 7.5v9"/>
+        </svg>
+        <div class="label">點擊或拖曳照片至此</div>
+        <div class="sub-label">支援批量上傳 · JPG / PNG / WebP</div>
+      `;
+      // re-bind input
+      $('photoInput').addEventListener('change', e => {
+        if (e.target.files.length) addPhotos(Array.from(e.target.files));
+        e.target.value = '';
+      });
+    } else {
+      refs.photoDrop.classList.add('has-file');
+      const totalBytes = state.photos.reduce((s,p) => s + p.file.size, 0);
+      refs.photoDrop.innerHTML = `
+        <input type="file" id="photoInput" accept="image/*" multiple>
+        <div class="file-info">
+          <div class="file-thumb" style="background:linear-gradient(135deg,#2a2a2e,#1a1a1c);display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:600;font-size:14px;">${state.photos.length}</div>
+          <div class="file-meta">
+            <div class="name">${state.photos.length} 張照片已就緒</div>
+            <div class="dim">${formatBytes(totalBytes)} · 點此再加入更多</div>
+          </div>
+        </div>
+      `;
+      $('photoInput').addEventListener('change', e => {
+        if (e.target.files.length) addPhotos(Array.from(e.target.files));
+        e.target.value = '';
+      });
+    }
+
+    // Watermark drop zone
+    if (state.watermark) {
+      refs.watermarkStatus.textContent = '已上傳';
+      refs.watermarkDrop.classList.add('has-file');
+      const wm = state.watermark;
+      // 用裁切後的 canvas 產生縮圖，方便確認抓對範圍
+      const thumbUrl = wm.image.toDataURL ? wm.image.toDataURL('image/png') : wm.url;
+      const dimText = wm.trimmed
+        ? `${wm.origW} × ${wm.origH} → <span style="color:var(--accent);">${wm.width} × ${wm.height}</span> 已裁切`
+        : `${wm.width} × ${wm.height}`;
+      refs.watermarkDrop.innerHTML = `
+        <input type="file" id="watermarkInput" accept="image/*">
+        <div class="file-info">
+          <img class="file-thumb" src="${thumbUrl}" alt="" style="object-fit:contain;padding:3px;background:repeating-conic-gradient(#1f1f23 0% 25%, #18181b 0% 50%) 50% / 8px 8px;">
+          <div class="file-meta">
+            <div class="name">${wm.name}</div>
+            <div class="dim">${dimText}</div>
+          </div>
+          <div class="file-actions">
+            <button type="button" id="removeWatermarkBtn" title="移除">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+      $('removeWatermarkBtn').addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        removeWatermark();
+      });
+      $('watermarkInput').addEventListener('change', e => {
+        if (e.target.files[0]) setWatermark(e.target.files[0]);
+        e.target.value = '';
+      });
+    } else {
+      refs.watermarkStatus.textContent = '尚未上傳';
+      refs.watermarkDrop.classList.remove('has-file');
+      refs.watermarkDrop.innerHTML = `
+        <input type="file" id="watermarkInput" accept="image/*">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+        </svg>
+        <div class="label">點擊或拖曳浮水印圖檔</div>
+        <div class="sub-label">建議使用 PNG 透明背景</div>
+      `;
+      $('watermarkInput').addEventListener('change', e => {
+        if (e.target.files[0]) setWatermark(e.target.files[0]);
+        e.target.value = '';
+      });
+    }
+
+    // Sliders enabled state
+    const hasBoth = state.photos.length > 0 && state.watermark;
+    [refs.xSlider, refs.ySlider, refs.sizeSlider, refs.opacitySlider].forEach(s => s.disabled = !hasBoth);
+    document.querySelectorAll('.preset-btn').forEach(b => b.disabled = !hasBoth);
+
+    // Download buttons
+    refs.downloadCurrent.disabled = !hasBoth;
+    refs.downloadAll.disabled = !hasBoth;
+
+    // Thumbnails
+    if (state.photos.length === 0) {
+      refs.thumbBar.innerHTML = '<div class="thumb-empty">上傳照片後會顯示於此</div>';
+    } else {
+      refs.thumbBar.innerHTML = state.photos.map((p, i) => `
+        <div class="thumb ${i === state.currentIndex ? 'active' : ''}" data-id="${p.id}" data-index="${i}">
+          <img src="${p.url}" alt="">
+          <button class="remove" data-remove="${p.id}">×</button>
+        </div>
+      `).join('');
+      refs.thumbBar.querySelectorAll('.thumb').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.dataset.remove) {
+            e.stopPropagation();
+            removePhoto(e.target.dataset.remove);
+          } else {
+            state.currentIndex = parseInt(el.dataset.index, 10);
+            refreshUI();
+            renderPreview();
+          }
+        });
+      });
+    }
+
+    // Info text
+    if (state.photos.length > 0) {
+      const p = state.photos[state.currentIndex];
+      let info = `<b>${state.currentIndex + 1} / ${state.photos.length}</b> · ${p.name} · ${p.width}×${p.height}`;
+      if (state.watermark) {
+        const r = computeWatermarkRect(p.width, p.height);
+        info += ` · 浮水印 ${Math.round(r.w)}×${Math.round(r.h)} @ (${Math.round(r.x)}, ${Math.round(r.y)})`;
+      }
+      refs.infoText.innerHTML = info;
+    } else {
+      refs.infoText.textContent = '尚未上傳照片';
+    }
+  }
+
+  // ═══ Slider events ═══
+  function bindSlider(slider, valueEl, key, suffix = '%') {
+    slider.addEventListener('input', () => {
+      state.settings[key] = parseFloat(slider.value);
+      valueEl.textContent = slider.value + suffix;
+      renderPreview();
+      // update info text without full UI refresh
+      if (state.photos.length && state.watermark) {
+        const p = state.photos[state.currentIndex];
+        const r = computeWatermarkRect(p.width, p.height);
+        refs.infoText.innerHTML = `<b>${state.currentIndex + 1} / ${state.photos.length}</b> · ${p.name} · ${p.width}×${p.height} · 浮水印 ${Math.round(r.w)}×${Math.round(r.h)} @ (${Math.round(r.x)}, ${Math.round(r.y)})`;
+      }
+    });
+  }
+
+  bindSlider(refs.xSlider, refs.xValue, 'x');
+  bindSlider(refs.ySlider, refs.yValue, 'y');
+  bindSlider(refs.sizeSlider, refs.sizeValue, 'size');
+  bindSlider(refs.opacitySlider, refs.opacityValue, 'opacity');
+
+  // ═══ Preset buttons ═══
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const x = parseInt(btn.dataset.x, 10);
+      const y = parseInt(btn.dataset.y, 10);
+      state.settings.x = x;
+      state.settings.y = y;
+      refs.xSlider.value = x; refs.xValue.textContent = x + '%';
+      refs.ySlider.value = y; refs.yValue.textContent = y + '%';
+      renderPreview();
+      refreshUI();
+    });
+  });
+
+  // ═══ Drag watermark on canvas ═══
+  let dragState = null;
+  refs.canvas.addEventListener('mousedown', (e) => {
+    if (!state.watermark || state.photos.length === 0) return;
+    const rect = refs.canvas.getBoundingClientRect();
+    const photo = state.photos[state.currentIndex];
+    const wmRect = computeWatermarkRect(photo.width, photo.height);
+    // convert click to photo coords
+    const scale = photo.width / rect.width;
+    const px = (e.clientX - rect.left) * scale;
+    const py = (e.clientY - rect.top) * scale;
+    if (px >= wmRect.x && px <= wmRect.x + wmRect.w && py >= wmRect.y && py <= wmRect.y + wmRect.h) {
+      dragState = {
+        offsetX: px - wmRect.x,
+        offsetY: py - wmRect.y,
+        photo,
+        wmW: wmRect.w,
+        wmH: wmRect.h,
+      };
+      refs.canvas.classList.add('dragging');
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragState) return;
+    const rect = refs.canvas.getBoundingClientRect();
+    const scale = dragState.photo.width / rect.width;
+    const px = (e.clientX - rect.left) * scale - dragState.offsetX;
+    const py = (e.clientY - rect.top) * scale - dragState.offsetY;
+    const maxX = dragState.photo.width - dragState.wmW;
+    const maxY = dragState.photo.height - dragState.wmH;
+    const xPct = Math.max(0, Math.min(100, (px / maxX) * 100));
+    const yPct = Math.max(0, Math.min(100, (py / maxY) * 100));
+    state.settings.x = xPct;
+    state.settings.y = yPct;
+    refs.xSlider.value = xPct;
+    refs.ySlider.value = yPct;
+    refs.xValue.textContent = Math.round(xPct) + '%';
+    refs.yValue.textContent = Math.round(yPct) + '%';
+    renderPreview();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (dragState) {
+      dragState = null;
+      refs.canvas.classList.remove('dragging');
+      refreshUI();
+    }
+  });
+
+  // ═══ Download ═══
+  function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.92) {
+    return new Promise(resolve => canvas.toBlob(resolve, type, quality));
+  }
+
+  function getOutputName(name) {
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    return `${base}_watermarked.jpg`;
+  }
+
+  async function downloadCurrent() {
+    if (state.photos.length === 0 || !state.watermark) return;
+    refs.downloadCurrent.disabled = true;
+    refs.statusMeta.textContent = 'EXPORTING...';
+    const photo = state.photos[state.currentIndex];
+    const off = document.createElement('canvas');
+    renderPhotoToCanvas(off, photo, true);
+    const blob = await canvasToBlob(off);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = getOutputName(photo.name);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    refs.downloadCurrent.disabled = false;
+    refs.statusMeta.textContent = 'READY';
+    showToast('已下載目前照片', 'success');
+  }
+
+  async function downloadAll() {
+    if (state.photos.length === 0 || !state.watermark) return;
+    refs.downloadAll.disabled = true;
+    refs.downloadCurrent.disabled = true;
+    const zip = new JSZip();
+    const folder = zip.folder('watermarked');
+    const off = document.createElement('canvas');
+    for (let i = 0; i < state.photos.length; i++) {
+      refs.statusMeta.textContent = `EXPORTING ${i+1}/${state.photos.length}...`;
+      renderPhotoToCanvas(off, state.photos[i], true);
+      const blob = await canvasToBlob(off);
+      folder.file(getOutputName(state.photos[i].name), blob);
+    }
+    refs.statusMeta.textContent = 'PACKAGING...';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `watermarked_${Date.now()}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    refs.downloadAll.disabled = false;
+    refs.downloadCurrent.disabled = false;
+    refs.statusMeta.textContent = 'READY';
+    showToast(`已打包 ${state.photos.length} 張照片`, 'success');
+  }
+
+  refs.downloadCurrent.addEventListener('click', downloadCurrent);
+  refs.downloadAll.addEventListener('click', downloadAll);
+
+  // ═══ File input bindings ═══
+  refs.photoInput.addEventListener('change', e => {
+    if (e.target.files.length) addPhotos(Array.from(e.target.files));
+    e.target.value = '';
+  });
+  refs.watermarkInput.addEventListener('change', e => {
+    if (e.target.files[0]) setWatermark(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  // Setup drop zones
+  setupDropZone(refs.photoDrop, addPhotos);
+  setupDropZone(refs.watermarkDrop, (files) => setWatermark(files[0]));
+
+  // Initial UI
+  refreshUI();
+})();
+</script>
+
+</body>
+</html>
